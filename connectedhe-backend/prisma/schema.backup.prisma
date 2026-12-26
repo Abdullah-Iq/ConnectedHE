@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  AGENT
+  UNIVERSITY
+  SUPER_ADMIN
+}
+
+enum ApplicationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  ACCEPTED
+  REJECTED
+  DOCUMENTS_REQUIRED
+}
+
+model User {
+  id                    String               @id @default(uuid())
+  name                  String
+  email                 String               @unique
+  password              String
+  role                  Role
+  isActive              Boolean              @default(true)
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  students              Student[]            @relation("AgentStudents")
+  applicationsSubmitted Application[]        @relation("SubmittedBy")
+  university            University?
+  statusUpdates         ApplicationHistory[] @relation("StatusUpdatedBy")
+}
+
+model University {
+  id           String        @id @default(uuid())
+  name         String
+  country      String
+  description  String?
+  userId       String        @unique
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  user         User          @relation(fields: [userId], references: [id])
+  programs     Program[]
+  applications Application[]
+}
+
+model Program {
+  id           String        @id @default(uuid())
+  name         String
+  degree       String
+  description  String?
+  tuitionFee   Float?
+  intake       String?
+  universityId String
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  university   University    @relation(fields: [universityId], references: [id])
+  applications Application[]
+}
+
+model Student {
+  id          String        @id @default(uuid())
+  fullName    String
+  email       String?
+  phone       String?
+  dateOfBirth DateTime?
+  nationality String?
+  passportNo  String?
+  address     String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  agentId     String
+  agent       User          @relation("AgentStudents", fields: [agentId], references: [id])
+  applications Application[]
+}
+
+model Application {
+  id           String            @id @default(uuid())
+  studentId    String
+  universityId String
+  programId    String
+  agentId      String
+  status       ApplicationStatus @default(SUBMITTED)
+  submittedAt  DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  student      Student           @relation(fields: [studentId], references: [id])
+  university   University        @relation(fields: [universityId], references: [id])
+  program      Program           @relation(fields: [programId], references: [id])
+  submittedBy  User              @relation("SubmittedBy", fields: [agentId], references: [id])
+  history      ApplicationHistory[]
+}
+
+model ApplicationHistory {
+  id            String            @id @default(uuid())
+  applicationId String
+  status        ApplicationStatus
+  note          String?
+  updatedById   String
+  createdAt     DateTime          @default(now())
+  application   Application       @relation(fields: [applicationId], references: [id])
+  updatedBy     User              @relation("StatusUpdatedBy", fields: [updatedById], references: [id])
+}

@@ -1,0 +1,164 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id                    String               @id @default(uuid())
+  name                  String
+  email                 String               @unique
+  password              String
+  role                  Role
+  isActive              Boolean              @default(true)
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  organizationName      String?
+  avatarUrl             String?
+  AgentProfile          AgentProfile?
+  applicationsSubmitted Application[]        @relation("SubmittedBy")
+  statusUpdates         ApplicationHistory[] @relation("StatusUpdatedBy")
+  students              Student[]            @relation("AgentStudents")
+  university            University?
+
+  @@index([createdAt(sort: Desc)])
+  @@index([role, isActive])
+}
+
+model University {
+  id           String        @id @default(uuid())
+  name         String
+  country      String
+  description  String?
+  userId       String        @unique
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  city         String?
+  website      String?
+  logoUrl      String?
+  applications Application[]
+  programs     Program[]
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([country])
+  @@index([name])
+}
+
+model Program {
+  id           String        @id @default(uuid())
+  name         String
+  degree       String
+  description  String?
+  tuitionFee   Float?
+  intake       String?
+  universityId String
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  currency     String        @default("USD")
+  duration     String?
+  updatedAt    DateTime      @default(now())
+  applications Application[]
+  university   University    @relation(fields: [universityId], references: [id], onDelete: Cascade)
+
+  @@index([isActive, createdAt(sort: Desc)])
+  @@index([universityId, isActive])
+}
+
+model Student {
+  id               String        @id @default(uuid())
+  fullName         String
+  email            String?
+  phone            String?
+  dateOfBirth      DateTime?
+  nationality      String?
+  passportNo       String?
+  address          String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  agentId          String
+  avatarUrl        String?
+  gender           String?
+  highestEducation String?
+  gpa              String?
+  notes            String?
+  applications     Application[]
+  agent            User          @relation("AgentStudents", fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId, createdAt(sort: Desc)])
+  @@index([agentId, fullName])
+  @@index([email])
+}
+
+model Application {
+  id                String               @id @default(uuid())
+  studentId         String
+  universityId      String
+  programId         String
+  agentId           String
+  status            ApplicationStatus    @default(SUBMITTED)
+  submittedAt       DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  referenceCode     String?              @unique
+  intake            String?
+  personalStatement String?
+  lastDecisionNote  String?
+  submittedBy       User                 @relation("SubmittedBy", fields: [agentId], references: [id], onDelete: Cascade)
+  program           Program              @relation(fields: [programId], references: [id])
+  student           Student              @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  university        University           @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  history           ApplicationHistory[]
+
+  @@unique([studentId, programId])
+  @@index([agentId, submittedAt(sort: Desc)])
+  @@index([programId])
+  @@index([status])
+  @@index([studentId, submittedAt(sort: Desc)])
+  @@index([universityId, status, submittedAt(sort: Desc)])
+}
+
+model ApplicationHistory {
+  id            String            @id @default(uuid())
+  applicationId String
+  status        ApplicationStatus
+  note          String?
+  updatedById   String
+  createdAt     DateTime          @default(now())
+  application   Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  updatedBy     User              @relation("StatusUpdatedBy", fields: [updatedById], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+  @@index([updatedById])
+}
+
+model AgentProfile {
+  id            String   @id
+  agencyName    String
+  country       String?
+  phone         String?
+  website       String?
+  licenseNumber String?
+  userId        String   @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime
+  User          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([agencyName])
+}
+
+enum Role {
+  AGENT
+  UNIVERSITY
+  SUPER_ADMIN
+}
+
+enum ApplicationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  ACCEPTED
+  REJECTED
+  DOCUMENTS_REQUIRED
+}
